@@ -1,0 +1,33 @@
+name: Test mp3 with large cover
+
+on:
+  push:
+
+jobs:
+  main:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    container:
+      image: 'registry.fedoraproject.org/fedora:latest'
+
+    steps:
+      - name: Prepare
+        run: |
+          dnf -y install /usr/bin/ffmpeg /usr/bin/convert curl gh
+
+      - name: Make mp3
+        run: |
+          # Royalty-free mp3
+          curl -L -Ss 'https://cdn.pixabay.com/download/audio/2025/08/14/audio_c91b0e7d23.mp3?filename=retro-lounge-389644.mp3' -o test.mp3
+
+          convert -size 6000x6000 xc:gray +noise Random big.png
+          ffmpeg -i test.mp3 -i big.png -map 0:0 -map 1:0 \
+            -c copy -id3v2_version 3 -metadata:s:v title="Album cover" \
+            -metadata:s:v comment="Cover (front)" song_with_cover.mp3
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create -R ${{ github.repository }} latest song_with_cover.mp3
